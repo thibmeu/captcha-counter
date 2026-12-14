@@ -1,21 +1,20 @@
 import { vi } from "vitest";
 
-// Minimal chrome global — each test suite that needs specific behaviour
-// configures mock return values with mockResolvedValue / mockImplementation.
-vi.stubGlobal("chrome", {
-  storage: {
-    local: {
-      get:    vi.fn(),
-      set:    vi.fn(),
-      remove: vi.fn(),
+function area() {
+  const values: Record<string, unknown> = {};
+  return {
+    get: async () => structuredClone(values),
+    set: async (data: Record<string, unknown>) => {
+      Object.assign(values, structuredClone(data));
     },
-  },
-  runtime: {
-    sendMessage:   vi.fn(),
-    openOptionsPage: vi.fn(),
-    getURL: vi.fn((path: string) => `chrome-extension://test-id/${path}`),
-  },
-  action: {
-    setIcon: vi.fn(),
-  },
+    getKeys: async () => Object.keys(values),
+    remove: async (keys: string[]) => {
+      for (const key of keys) delete values[key];
+    },
+  };
+}
+
+vi.stubGlobal("chrome", {
+  storage: { local: area(), session: area() },
+  runtime: { sendMessage: vi.fn() },
 });

@@ -5,16 +5,16 @@
  */
 
 :root {
-  --text:         oklch(18%  0.025  65);   /* warm ink                     */
-  --text-sub:     oklch(50%  0.018  70);   /* warm mid-gray                */
-  --text-success: oklch(56%  0.17  142);   /* Catppuccin Latte green       */
-  --text-failure: oklch(54%  0.17   22);   /* Catppuccin Latte maroon      */
+  --text: oklch(18% 0.025 65); /* warm ink                     */
+  --text-sub: oklch(50% 0.018 70); /* warm mid-gray                */
+  --text-success: oklch(56% 0.17 142); /* Catppuccin Latte green       */
+  --text-failure: oklch(54% 0.17 22); /* Catppuccin Latte maroon      */
 
-  --bg:           oklch(97%  0.012  80);   /* parchment — warmer than Latte base */
-  --surface:      oklch(93%  0.020  76);   /* header / footer plate        */
-  --line:         oklch(87%  0.022  75);   /* warm separator               */
+  --bg: oklch(97% 0.012 80); /* parchment — warmer than Latte base */
+  --surface: oklch(93% 0.02 76); /* header / footer plate        */
+  --line: oklch(87% 0.022 75); /* warm separator               */
 
-  --accent:       oklch(68%  0.20   45);   /* Catppuccin Latte peach       */
+  --accent: oklch(68% 0.2 45); /* Catppuccin Latte peach       */
 }
 
 /* ── Reset ───────────────────────────────────────────────────────────────── */
@@ -30,9 +30,8 @@
 /* ── Base ────────────────────────────────────────────────────────────────── */
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial,
-    sans-serif;
-  width: 300px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  width: 390px;
   background: var(--bg);
   color: var(--text);
   -webkit-font-smoothing: antialiased;
@@ -76,12 +75,14 @@ header h1 {
   padding: 0;
 }
 
-#range:hover { color: var(--text); }
+#range:hover {
+  color: var(--text);
+}
 
 /* ── Stats table ─────────────────────────────────────────────────────────── */
 
 .col-label {
-  width: 62px;
+  width: 52px;
   text-align: right;
   font-size: 11px;
   font-weight: 500;
@@ -107,7 +108,7 @@ header h1 {
 }
 
 .stat-count {
-  width: 62px;
+  width: 52px;
   text-align: right;
   font-size: 13px;
   font-weight: 600;
@@ -115,8 +116,12 @@ header h1 {
   letter-spacing: -0.01em;
 }
 
-.stat-count.success { color: var(--text-success); }
-.stat-count.failure { color: var(--text-failure); }
+.stat-count.success {
+  color: var(--text-success);
+}
+.stat-count.failure {
+  color: var(--text-failure);
+}
 
 /* Section header row — label left, col labels right */
 .section-sep {
@@ -162,7 +167,9 @@ footer button {
   transition: color 0.15s ease;
 }
 
-footer button:hover { color: var(--accent); }
+footer button:hover {
+  color: var(--accent);
+}
 
 .privacy-note {
   margin-left: auto;
@@ -176,24 +183,4 @@ footer button:hover { color: var(--accent); }
 .empty {
   padding: 32px 16px;
   text-align: center;
-}
-
-.empty-icon {
-  font-size: 28px;
-  line-height: 1;
-  margin-bottom: 10px;
-  display: block;
-}
-
-.empty-title {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text);
-  margin-bottom: 4px;
-}
-
-.empty-body {
-  font-size: 12px;
-  color: var(--text-sub);
-  line-height: 1.5;
 }

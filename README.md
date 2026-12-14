@@ -1,61 +1,48 @@
-# captcha-counter: browser extension to count CAPTCHAs
+# CAPTCHA Counter
 
-![License](https://img.shields.io/badge/license-MIT-blue.svg)
+A Chrome and Firefox MV3 extension. The popup shows activity by provider and the five most active sites. Filter by day, week, month or all time. Open Export for a CSV or reset the history from either screen.
 
-Count the CAPTCHAs you solve every day. **captcha-counter** is a browser extension that quietly observes Cloudflare Turnstile, Google reCAPTCHA, and hCaptcha, tracking solved and failed challenges per provider and per site.
+## What counts
 
-All data stays on your device.
+| Provider                                         | Signals                                                                          |
+| ------------------------------------------------ | -------------------------------------------------------------------------------- |
+| Cloudflare Turnstile, Google reCAPTCHA, hCaptcha | Widget visibility, focus and response fields                                     |
+| Fastly                                           | Embedded `fastly-challenge` visibility, focus and explicit complete/error states |
+| Akamai                                           | Visibility and focus of same-origin `/_sec/cp_challenge/*.htm` or `.html` frames |
+| Kasada                                           | HTTP 429 responses carrying `x-kpsdk-r`                                          |
+| HTTP challenge                                   | Challenge Required notices and matching Problem-Resolved responses               |
 
-## Features
+**Seen** means at least 10% of a widget entered the viewport or a challenge response arrived. **Clicked** uses first focus as a proxy, so keyboard navigation counts too. Each column counts a separate signal. One encounter can appear in several columns or under both HTTP and a widget provider.
 
-* Detects Cloudflare Turnstile, Google reCAPTCHA, and hCaptcha
-* Counts solved and failed challenges
-* Breaks down stats by site (top 5)
-* Time range filter: today, last 7 days, last 30 days, all time
-* Extension icon reacts on each solve or failure
-* Export data as CSV
-* Reset data from the popup
-* No network requests, everything lives in `chrome.storage.local`
+**Solved** includes responses generated automatically. A widget counts once when its response field becomes nonempty. Clearing it allows another solve. Rotation, expiry and reset add no failures. **Failed** requires an explicit error. Older history retains the original failure counts.
 
-## Installation
+Detection is best effort. Only top-level pages are scanned for widgets. Custom or disabled response fields, short-lived responses and inaccessible widgets can be missed. Akamai and Kasada detection uses heuristics and reports no outcomes.
 
-| Browser | Method |
-|:--------|:-------|
-| Chrome / Chromium | Load unpacked from `dist/chrome` after building |
-| Firefox | Load temporary add-on from `dist/firefox` after building |
+## HTTP challenges
 
-```bash
-npm install
-npm run build:chrome   # or build:firefox
-```
+The extension reads response headers on navigations, frames and fetch/XHR through `webRequest`. It implements passive counting for [draft-authors-httpbis-challenge-problem-detail-00](https://www.ietf.org/archive/id/draft-authors-httpbis-challenge-problem-detail-00.html) using its placeholder type `https://todo.example/challenge-required`. It also reads top-level `application/problem+json` documents when the browser exposes plain JSON up to 65,536 characters.
 
-Then open `chrome://extensions`, enable Developer mode, and load the `dist/chrome` folder.
+A notice without an instance counts as seen. For up to 256 pending instances, the same tab and origin can report a solve within ten minutes. The extension never replays requests.
+
+## Privacy and performance
+
+Events contain an ID, hostname, provider, event type and time. Each gets its own local storage key so simultaneous writes cannot overwrite each other. Existing `captcha_events` history remains readable. Pending HTTP identifiers stay in session storage. Reset clears both histories and keeps the selected time range.
+
+One DOM observer tracks widget changes. A single 300 ms timer runs only while response fields are present. No CAPTCHA tokens are stored or transmitted. The extension makes no network requests.
 
 ## Development
 
-```bash
-npm run dev:chrome     # watch mode, rebuilds on change
-npm run dev:firefox
-npm test               # Vitest unit tests
-npm run typecheck      # TypeScript check without emit
+Use Node.js 24 and npm.
+
+```sh
+npm ci
+npm run check
 ```
 
-## How it works
+This checks formatting, lint, types, tests and both builds. Load `dist/chrome` as an unpacked extension or `dist/firefox/manifest.json` as a temporary add-on. Use `npm run dev:chrome` or `npm run dev:firefox` to watch files and `npm run fmt` to format them.
 
-**Iframe detection.** A content script observes the DOM for CAPTCHA iframe URLs. When a matching iframe appears, a `clicked` event is recorded on focus.
-
-**Token polling.** A separate script injected into the page's main world polls `window.turnstile.getResponse()`, `window.grecaptcha.getResponse()`, and `window.hcaptcha.getResponse()` every 300ms. A token appearing means a solve; a token clearing means a failure. This approach is non-invasive and does not interfere with CAPTCHA initialisation.
-
-Events are stored in `chrome.storage.local` as a flat array of `CaptchaEvent` objects.
-
-## Security Considerations
-
-captcha-counter is a passive observer. It does not interact with CAPTCHA widgets beyond reading their public JS APIs. It makes no network requests. All recorded data is local to your browser profile and can be cleared at any time from the popup or the options page.
+Tests cover missed and duplicate widget events, HTTP instance matching and expiry, simultaneous writes alongside legacy history, and CSV escaping. They use local fixtures so provider changes still need browser checks.
 
 ## License
 
-This project is under the MIT license.
-
-### Contribution
-
-Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in the work by you shall be MIT licensed as above, without any additional terms or conditions.
+MIT. Contributions are licensed under MIT unless explicitly stated otherwise.

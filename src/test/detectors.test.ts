@@ -1,77 +1,75 @@
-import { describe, it, expect, vi } from "vitest";
+// @vitest-environment happy-dom
+import type { CaptchaEvent } from "../types";
+import { expect, it, vi } from "vitest";
 
-// Mock the content script entry point so importing the detectors doesn't
-// trigger DOM observation or message listeners as a side effect.
-vi.mock("../content/index", () => ({ sendEvent: vi.fn() }));
+const send = vi.mocked(
+  chrome.runtime.sendMessage as (event: Pick<CaptchaEvent, "captcha_type" | "event_type">) => void,
+);
 
-import { TurnstileDetector } from "../content/detectors/turnstile";
-import { RecaptchaDetector } from "../content/detectors/recaptcha";
-import { HcaptchaDetector } from "../content/detectors/hcaptcha";
-
-describe("TurnstileDetector.matchesIframe", () => {
-  const d = new TurnstileDetector();
-
-  it("matches Cloudflare challenge URLs", () => {
-    expect(d.matchesIframe("https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/b/turnstile/if/ov2/abc")).toBe(true);
-  });
-
-  it("does not match unrelated cloudflare URLs", () => {
-    expect(d.matchesIframe("https://cloudflare.com/something")).toBe(false);
-  });
-
-  it("does not match reCAPTCHA URLs", () => {
-    expect(d.matchesIframe("https://www.google.com/recaptcha/api2/anchor?ar=1")).toBe(false);
-  });
-
-  it("does not match an empty string", () => {
-    expect(d.matchesIframe("")).toBe(false);
-  });
+it("counts independent solves, ignores mirrored fields, rotation and resets, and stops polling after removal", async () => {
+  await import("../content");
+  send.mockClear();
+  vi.useFakeTimers();
+  const calls = send.mock.calls;
+  document.body.innerHTML = `
+    <div><textarea name="h-captcha-response"></textarea><textarea id="g-recaptcha-response" name="g-recaptcha-response"></textarea></div>
+    <div><textarea name="h-captcha-response"></textarea></div>
+    <div><textarea id="g-recaptcha-response-1" name="g-recaptcha-response"></textarea></div>
+    <input name="cf-turnstile-response"><div class="grecaptcha-badge"><textarea name="g-recaptcha-response"></textarea></div>`;
+  await Promise.resolve();
+  const fields = document.querySelectorAll<HTMLInputElement>("input,textarea");
+  for (const field of fields) field.value = "secret";
+  document.dispatchEvent(new Event("submit"));
+  expect(calls).toHaveLength(4);
+  vi.advanceTimersByTime(600);
+  expect(calls.map(([m]) => m.captcha_type)).toEqual([
+    "hcaptcha",
+    "hcaptcha",
+    "recaptcha",
+    "turnstile",
+  ]);
+  expect(JSON.stringify(calls)).not.toContain("secret");
+  for (const value of ["rotated", "", "another"]) {
+    fields[0].value = value;
+    vi.advanceTimersByTime(300);
+  }
+  expect(calls.map(([m]) => m.event_type)).toEqual(Array(5).fill("success"));
+  document.body.replaceChildren();
+  vi.advanceTimersByTime(300);
+  expect(vi.getTimerCount()).toBe(0);
+  vi.useRealTimers();
 });
 
-describe("RecaptchaDetector.matchesIframe", () => {
-  const d = new RecaptchaDetector();
-
-  it("matches google.com recaptcha anchor frames", () => {
-    expect(d.matchesIframe("https://www.google.com/recaptcha/api2/anchor?ar=1&k=KEY")).toBe(true);
-  });
-
-  it("matches recaptcha.net anchor frames", () => {
-    expect(d.matchesIframe("https://www.recaptcha.net/recaptcha/api2/anchor?ar=1")).toBe(true);
-  });
-
-  it("does not match the bframe popup (not an anchor)", () => {
-    expect(d.matchesIframe("https://www.google.com/recaptcha/api2/bframe?hl=en&v=abc")).toBe(false);
-  });
-
-  it("does not match Turnstile URLs", () => {
-    expect(d.matchesIframe("https://challenges.cloudflare.com/cdn-cgi/challenge-platform/turnstile")).toBe(false);
-  });
-
-  it("does not match an empty string", () => {
-    expect(d.matchesIframe("")).toBe(false);
-  });
-});
-
-describe("HcaptchaDetector.matchesIframe", () => {
-  const d = new HcaptchaDetector();
-
-  it("matches newassets.hcaptcha.com frames", () => {
-    expect(d.matchesIframe("https://newassets.hcaptcha.com/captcha/v1/abc/static/hcaptcha.html")).toBe(true);
-  });
-
-  it("matches assets.hcaptcha.com frames", () => {
-    expect(d.matchesIframe("https://assets.hcaptcha.com/captcha/v1/abc/static/hcaptcha.html")).toBe(true);
-  });
-
-  it("does not match other hcaptcha subdomains", () => {
-    expect(d.matchesIframe("https://hcaptcha.com/verify")).toBe(false);
-  });
-
-  it("does not match reCAPTCHA URLs", () => {
-    expect(d.matchesIframe("https://www.google.com/recaptcha/api2/anchor")).toBe(false);
-  });
-
-  it("does not match an empty string", () => {
-    expect(d.matchesIframe("")).toBe(false);
-  });
+it("handles delayed iframe URLs and Fastly status changes without counting popups or spoofed hosts", async () => {
+  send.mockClear();
+  const calls = send.mock.calls;
+  await import("../content");
+  const frame = document.createElement("iframe");
+  document.body.append(frame);
+  for (const src of [
+    "https://evil.test/?www.google.com/recaptcha/api2/anchor",
+    "https://www.google.com/recaptcha/api2/bframe",
+    "https://newassets.hcaptcha.com/hcaptcha.html#frame=challenge",
+    "https://www.recaptcha.net/recaptcha/api2/anchor",
+    "https://newassets.hcaptcha.com/hcaptcha.html#frame=checkbox",
+    "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/b/turnstile/if/abc",
+  ]) {
+    frame.src = src;
+    await Promise.resolve();
+    frame.dispatchEvent(new Event("focusin", { bubbles: true }));
+    frame.dispatchEvent(new Event("focusin", { bubbles: true }));
+  }
+  const fastly = document.createElement("fastly-challenge");
+  document.body.append(fastly);
+  for (const state of ["error", "error", "started", "complete"]) {
+    fastly.dataset.challengeStatus = state;
+    await Promise.resolve();
+  }
+  expect(calls.map(([m]) => [m.captcha_type, m.event_type])).toEqual([
+    ["recaptcha", "clicked"],
+    ["hcaptcha", "clicked"],
+    ["turnstile", "clicked"],
+    ["fastly", "failure"],
+    ["fastly", "success"],
+  ]);
 });

@@ -1,11 +1,6 @@
-import type { CaptchaEvent, CaptchaType } from "../types";
-import { computeStats, computeStatsBySite } from "./stats";
-
-const PROVIDERS: { type: CaptchaType; label: string }[] = [
-  { type: "turnstile", label: "Cloudflare Turnstile" },
-  { type: "recaptcha", label: "Google reCAPTCHA" },
-  { type: "hcaptcha",  label: "hCaptcha" },
-];
+import { providers, type CaptchaEvent } from "../types";
+import { getEvents, clearEvents } from "../storage";
+import { computeStats, type Counts } from "./stats";
 
 type Range = "all" | "today" | "7d" | "30d";
 
@@ -24,119 +19,57 @@ function filterByRange(events: CaptchaEvent[], range: Range): CaptchaEvent[] {
   return events.filter((e) => e.timestamp >= cutoff);
 }
 
-function renderSectionSep(label: string, withColHeaders = false): HTMLElement {
-  const sep = document.createElement("div");
-  sep.className = "section-sep";
-
-  const lbl = document.createElement("span");
-  lbl.className = "sep-label";
-  lbl.textContent = label;
-  sep.appendChild(lbl);
-
-  if (withColHeaders) {
-    const s = document.createElement("span");
-    s.className = "col-label";
-    s.textContent = "Solved";
-
-    const f = document.createElement("span");
-    f.className = "col-label";
-    f.textContent = "Failed";
-
-    sep.appendChild(s);
-    sep.appendChild(f);
-  }
-
-  return sep;
-}
-
-function renderRow(name: string, success: number, failure: number): HTMLElement {
-  const row = document.createElement("div");
-  row.className = "stat-row";
-
-  const nameEl = document.createElement("span");
-  nameEl.className = "stat-name";
-  nameEl.textContent = name;
-
-  const sEl = document.createElement("span");
-  sEl.className = "stat-count success";
-  sEl.textContent = String(success);
-
-  const fEl = document.createElement("span");
-  fEl.className = "stat-count failure";
-  fEl.textContent = String(failure);
-
-  row.appendChild(nameEl);
-  row.appendChild(sEl);
-  row.appendChild(fEl);
-  return row;
-}
-
-function renderStats(events: CaptchaEvent[]): void {
+function renderStats(events: CaptchaEvent[]) {
   const container = document.getElementById("stats")!;
-  container.innerHTML = "";
-
-  const stats = computeStats(events);
-  const activeProviders = PROVIDERS.filter(
-    ({ type }) => stats[type].success + stats[type].failure > 0,
-  );
-
-  if (activeProviders.length === 0) {
+  container.replaceChildren();
+  if (!events.length) {
     const empty = document.createElement("div");
     empty.className = "empty";
-    empty.innerHTML =
-      `<span class="empty-icon">😶</span>` +
-      `<div class="empty-title">No CAPTCHAs in this period</div>` +
-      `<div class="empty-body">Browse normally and check back.</div>`;
-    container.appendChild(empty);
+    empty.textContent = "No CAPTCHAs in this period";
+    container.append(empty);
     return;
   }
-
-  container.appendChild(renderSectionSep("By provider", true));
-
-  for (const { type, label } of activeProviders) {
-    const c = stats[type];
-    container.appendChild(renderRow(label, c.success, c.failure));
-  }
-
-  const bySite = computeStatsBySite(events);
-  if (bySite.size > 0) {
-    container.appendChild(renderSectionSep("By site"));
-    const top5 = [...bySite.entries()]
-      .sort((a, b) => (b[1].success + b[1].failure) - (a[1].success + a[1].failure))
-      .slice(0, 5);
-    for (const [site, counts] of top5) {
-      container.appendChild(renderRow(site, counts.success, counts.failure));
+  function row(name: string, counts?: Counts) {
+    const row = document.createElement("div");
+    row.className = counts ? "stat-row" : "section-sep";
+    const label = document.createElement("span");
+    label.className = counts ? "stat-name" : "sep-label";
+    label.textContent = name;
+    row.append(label);
+    for (const [key, title] of Object.entries({
+      seen: "Seen",
+      clicked: "Clicked",
+      success: "Solved",
+      failure: "Failed",
+    })) {
+      const col = document.createElement("span");
+      col.className = counts ? "stat-count " + key : "col-label";
+      col.textContent = counts ? String(counts[key as keyof Counts]) : title;
+      row.append(col);
     }
+    container.append(row);
   }
+  const stats = computeStats(events);
+  row("By provider");
+  for (const [key, counts] of stats.providers) row(providers[key], counts);
+  row("By site");
+  const total = (c: Counts) => c.seen + c.clicked + c.success + c.failure;
+  const top = [...stats.sites].sort((a, b) => total(b[1]) - total(a[1])).slice(0, 5);
+  for (const [site, counts] of top) row(site, counts);
 }
 
-async function main(): Promise<void> {
-  const storageResult = await chrome.storage.local.get(["captcha_events", "popup_range"]);
-  const allEvents = (storageResult["captcha_events"] as CaptchaEvent[]) ?? [];
-
-  const rangeEl = document.getElementById("range") as HTMLSelectElement;
-  const savedRange = (storageResult["popup_range"] as Range) ?? "all";
-  rangeEl.value = savedRange;
-
-  renderStats(filterByRange(allEvents, savedRange));
-
-  async function refresh(): Promise<void> {
-    const result = await chrome.storage.local.get("captcha_events");
-    const events = (result["captcha_events"] as CaptchaEvent[]) ?? [];
-    renderStats(filterByRange(events, rangeEl.value as Range));
+async function main() {
+  const range = document.getElementById("range") as HTMLSelectElement;
+  range.value = ((await chrome.storage.local.get("popup_range")).popup_range as string) ?? "all";
+  async function refresh() {
+    renderStats(filterByRange(await getEvents(), range.value as Range));
   }
-
-  rangeEl.addEventListener("change", () => {
-    void chrome.storage.local.set({ popup_range: rangeEl.value });
-    void refresh();
+  chrome.storage.local.onChanged.addListener(refresh);
+  range.addEventListener("change", () => chrome.storage.local.set({ popup_range: range.value }));
+  document.getElementById("reset")!.addEventListener("click", () => {
+    if (confirm("Delete all recorded data? This cannot be undone.")) void clearEvents();
   });
-
-  document.getElementById("reset")?.addEventListener("click", () => {
-    if (!confirm("Delete all recorded data? This cannot be undone.")) return;
-    void chrome.storage.local.remove("captcha_events").then(() => {
-      renderStats([]);
-    });
-  });
+  await refresh();
 }
 
 main();

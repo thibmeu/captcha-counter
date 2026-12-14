@@ -1,15 +1,30 @@
 import { defineConfig } from "vite";
-import webExtension from "vite-plugin-web-extension";
+import chrome from "./manifest.json" with { type: "json" };
+import firefox from "./manifest.firefox.json" with { type: "json" };
 
 export default defineConfig(({ mode }) => ({
   build: {
     outDir: `dist/${mode}`,
-    emptyOutDir: true,
+    rolldownOptions: {
+      input: {
+        popup: "src/popup/index.html",
+        options: "src/options/index.html",
+        background: "src/background/index.ts",
+        content: "src/content/index.ts",
+      },
+      output: { entryFileNames: "[name].js" },
+    },
   },
   plugins: [
-    webExtension({
-      manifest:
-        mode === "firefox" ? "./manifest.firefox.json" : "./manifest.json",
-    }),
+    {
+      name: "manifest",
+      generateBundle() {
+        this.emitFile({
+          type: "asset",
+          fileName: "manifest.json",
+          source: JSON.stringify(mode === "firefox" ? firefox : chrome),
+        });
+      },
+    },
   ],
 }));

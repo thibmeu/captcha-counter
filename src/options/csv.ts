@@ -1,6 +1,6 @@
 import type { CaptchaEvent } from "../types";
 
-export function esc(value: string): string {
+function esc(value: string): string {
   // RFC 4180: wrap in quotes, escape inner quotes by doubling them
   return `"${value.replace(/"/g, '""')}"`;
 }
@@ -22,7 +22,7 @@ export function toCSV(events: CaptchaEvent[]): string {
 
 export function formatSummary(events: CaptchaEvent[]): string {
   if (events.length === 0) return "No events recorded yet.";
-  const oldest = new Date(Math.min(...events.map((e) => e.timestamp)));
+  const oldest = new Date(events.reduce((min, e) => Math.min(min, e.timestamp), Infinity));
   const date = oldest.toLocaleDateString(undefined, {
     year: "numeric",
     month: "long",

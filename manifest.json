@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Captcha Counter",
   "version": "0.1.1",
-  "description": "Counts the CAPTCHAs you encounter: Cloudflare Turnstile, Google reCAPTCHA, and hCaptcha.",
+  "description": "Count CAPTCHA widgets and HTTP challenges locally by provider and site.",
   "action": {
     "default_popup": "src/popup/index.html",
     "default_title": "Captcha Counter",
@@ -20,26 +20,20 @@
     "128": "icons/idle-128.png"
   },
   "background": {
-    "service_worker": "src/background/index.ts",
+    "service_worker": "background.js",
     "type": "module"
   },
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
-      "js": ["src/content/main-world.ts"],
-      "world": "MAIN",
+      "js": ["content.js"],
       "run_at": "document_start"
-    },
-    {
-      "matches": ["<all_urls>"],
-      "js": ["src/content/index.ts"],
-      "run_at": "document_idle"
     }
   ],
   "options_ui": {
     "page": "src/options/index.html",
     "open_in_tab": true
   },
-  "permissions": ["storage"],
+  "permissions": ["storage", "webRequest"],
   "host_permissions": ["<all_urls>"]
 }
