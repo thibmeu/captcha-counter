@@ -7,16 +7,17 @@ A Chrome and Firefox MV3 extension. The popup shows activity by provider and the
 | Provider                                         | Signals                                                                          |
 | ------------------------------------------------ | -------------------------------------------------------------------------------- |
 | Cloudflare Turnstile, Google reCAPTCHA, hCaptcha | Widget visibility, focus and response fields                                     |
+| Cloudflare Challenge                             | Responses marked `cf-mitigated: challenge`, including full-page challenges       |
 | Fastly                                           | Embedded `fastly-challenge` visibility, focus and explicit complete/error states |
 | Akamai                                           | Visibility and focus of same-origin `/_sec/cp_challenge/*.htm` or `.html` frames |
 | Kasada                                           | HTTP 429 responses carrying `x-kpsdk-r`                                          |
 | HTTP challenge                                   | Challenge Required notices and matching Problem-Resolved responses               |
 
-**Seen** means at least 10% of a widget entered the viewport or a challenge response arrived. **Clicked** uses first focus as a proxy, so keyboard navigation counts too. Each column counts a separate signal. One encounter can appear in several columns or under both HTTP and a widget provider.
+**Seen** means at least 10% of a widget entered the viewport or a challenge response arrived. **Clicked** uses first focus as a proxy, so keyboard navigation counts too. Each column counts a separate signal. One encounter can appear in several columns or under both a challenge response and an embedded widget provider.
 
 **Solved** includes responses generated automatically. A widget counts once when its response field becomes nonempty. Clearing it allows another solve. Rotation, expiry and reset add no failures. **Failed** requires an explicit error. Older history retains the original failure counts.
 
-Detection is best effort. Only top-level pages are scanned for widgets. Custom or disabled response fields, short-lived responses and inaccessible widgets can be missed. Akamai and Kasada detection uses heuristics and reports no outcomes.
+Detection is best effort. Only top-level pages are scanned for widgets. Custom or disabled response fields, short-lived responses and inaccessible widgets can be missed. Akamai and Kasada detection uses heuristics. Neither reports outcomes. Cloudflare challenge pages count as seen even without a visible widget. Their headers do not indicate a solve.
 
 ## HTTP challenges
 

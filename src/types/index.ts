@@ -1,5 +1,6 @@
 export const providers = {
   turnstile: "Cloudflare Turnstile",
+  cloudflare: "Cloudflare Challenge",
   recaptcha: "Google reCAPTCHA",
   hcaptcha: "hCaptcha",
   akamai: "Akamai",

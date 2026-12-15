@@ -52,6 +52,15 @@ chrome.runtime.onMessage.addListener((message, sender) => {
 chrome.webRequest.onHeadersReceived.addListener(
   ({ tabId, url, statusCode, responseHeaders: headers = [] }) => {
     if (tabId < 0) return;
+    if (
+      headers.some(
+        ({ name, value }) =>
+          name.toLowerCase() === "cf-mitigated" && value?.trim().toLowerCase() === "challenge",
+      )
+    ) {
+      record(new URL(url).hostname, "cloudflare", "seen");
+      return;
+    }
     const challenge = parseChallenge(headers);
     if (challenge.required || challenge.resolved.length) {
       const { origin, hostname } = new URL(url);
