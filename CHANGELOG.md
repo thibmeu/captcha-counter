@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.2] - 2026-12-15
+
+### Added
+
+- Detect Fastly, Akamai and Kasada challenges.
+- Count HTTP challenges and match resolution notices. Both browsers now use the `webRequest` permission to read response headers locally.
+- Track widget visibility separately from clicks. The first focus counts as a click.
+
+### Fixed
+
+- Count a widget solve once until its response clears. Token rotation, expiry and resets no longer count as failures.
+- Save simultaneous events separately so they cannot overwrite each other. Existing history remains readable.
+
 ## [0.1.1] - 2026-03-19
 
 ### Fixed
@@ -29,5 +42,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - All data stored locally in `chrome.storage.local` — no network requests
 - Chrome (MV3) and Firefox (MV3) support
 
+[0.1.2]: https://github.com/thibmeu/captcha-counter/releases/tag/v0.1.2
 [0.1.1]: https://github.com/thibmeu/captcha-counter/releases/tag/v0.1.1
 [0.1.0]: https://github.com/thibmeu/captcha-counter/releases/tag/v0.1.0
